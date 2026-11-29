@@ -94,7 +94,7 @@ try:
                 # 质量取自该组配置；几何体积不变，通过质量改变浮沉关系。
                 mass_props=sim_utils.MassPropertiesCfg(mass=case.mass),
                 # 关闭碰撞：这个实验不研究接触，也没有地板或水面。
-                collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=False),
+                collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=True),
                 # RGB 颜色只用于识别实验组，不影响物理参数。
                 visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=case.color),
             ),
