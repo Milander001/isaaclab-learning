@@ -4,6 +4,12 @@ Run through isaaclab.sh -p; AppLauncher MUST precede simulator imports.
 # 文件职责：实验入口，必须在已安装 Isaac Lab 的服务器环境中运行。
 # 阅读顺序：启动程序 → 配置世界 → 创建方块 → 初始化 → 仿真循环 → 保存结果。
 # 下列是 Python 标准库：参数解析、CSV 表格、日期、JSON、数学、路径、计时。
+# 注意这篇文章中[1,1,3]分别是
+#| 维度 | 长度 | 本脚本中的含义 |
+#|---|---:|---|
+#| 第一维 | 1 | 这个对象包含 **1 个实例** |
+#| 第二维 | 1 | 这个实例有 **1 个刚体**需要施加力 |
+#| 第三维 | 3 | 一个力有 **X、Y、Z 三个分量** |
 import argparse
 import csv
 from datetime import datetime
@@ -93,7 +99,8 @@ try:
                 ),
                 # 质量取自该组配置；几何体积不变，通过质量改变浮沉关系。
                 mass_props=sim_utils.MassPropertiesCfg(mass=case.mass),
-                # 关闭碰撞：这个实验不研究接触，也没有地板或水面。
+                # 保留刚体碰撞形状供 PhysX 初始化；场景没有地板，方块彼此相隔较远。
+                # 因此正常实验中依然不会产生接触力。
                 collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=True),
                 # RGB 颜色只用于识别实验组，不影响物理参数。
                 visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=case.color),
@@ -116,7 +123,9 @@ try:
     sim.set_camera_view(eye=(distance, distance, center_z + distance * .4),
                         target=(0.0, 0.0, center_z))
     # 初始化物理仿真以及刚体句柄；先做这一步，再读写 block.data。
+    print("[阶段 1/4] 场景已创建，开始初始化 PhysX", flush=True)
     sim.reset()
+    print("[阶段 2/4] PhysX 初始化完成，准备写入方块初始状态", flush=True)
     for block in blocks.values():
         # 每个刚体的初始状态共 13 个数：位置3 + 四元数4 + 线速度3 + 角速度3。
         # clone() 复制一份，避免直接修改默认状态。
@@ -158,6 +167,7 @@ try:
             })
 
     # 保存初始状态；之后每完成一个物理步再保存一行。
+    print("[阶段 3/4] 初始状态已写入，开始读取和记录", flush=True)
     record(0.0)
     print('\nFully submerged blocks; +Z upward; NO RL, NO water surface.')
     for case in selected:
@@ -197,6 +207,8 @@ try:
                 # ④ 将外力缓冲区提交给模拟器；仅设置缓冲区还不代表已经运动。
                 block.write_data_to_sim()
             # ⑤ 推进一个 dt：引擎依据受力、质量等更新运动。所有方块共同步进。
+            if step == 0:
+                print("[阶段 4/4] 已提交第一步外力，开始第一次 sim.step()", flush=True)
             sim.step()
             # ⑥ 刷新刚体数据/缓存的时间状态，使后面的读取获得本步结果。
             for block in blocks.values():
